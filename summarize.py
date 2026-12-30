@@ -9,7 +9,8 @@ BUILD=ROOT/'build'
 
 
 def files():
-    return [*sorted(ROOT.glob('analog/*.sp')),*sorted(ROOT.glob('rtl/*.sv')),
+    # The original external-AON replay does not instantiate the new boot island.
+    return [*sorted(ROOT.glob('analog/*.sp')),ROOT/'rtl/ics55_pmu.sv',ROOT/'rtl/ics55_pmu_top.sv',
             *(ROOT/n for n in ('dependencies.txt','analog_test.py','cosim.py','loss.py','guard.py','tests/trace_tb.sv'))]
 
 

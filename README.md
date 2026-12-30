@@ -1,4 +1,12 @@
-# ICS55 PMU · 电源管理子系统 · 0.1.0
+# ICS55 PMU · 电源管理子系统 · 0.2.0
+
+**自主启动版** 使用 [AON](https://github.com/XHTimmo/ics55_aon)、[LSI](https://github.com/XHTimmo/ics55_lsi)、常开控制器和晶体管级接口，从 AVDD 建立 VAON、生成启动时钟，按实际监控结果释放 VCORE 复位。入口为 [ics55_pmu_system](hardware/pmu_top.sv) 和 [ics55_pmu_front](hardware/island.sp)。请先读[自主启动版集成与验证说明](HARDWARE.md)，不要把旧测试台的 1 MHz 时序用于低速启动岛。
+
+![实际时钟驱动的启动与模式切换](reports/island.svg)
+
+17 组 RTL 实时联测和 17 组 9T 功能网表联测通过，另有 5 组同角宏提取冷启动。**未达到流片放行条件。** 实时联测不是全芯片晶体管或顶层布局后仿。原有外接常开域版本仍保留如下。
+
+# 0.1.0 兼容路径 · 外部 AON 与事件迭代
 
 [可综合时序控制器](rtl/ics55_pmu.sv)与[模拟连接网表](analog/ics55_pmu.sp)组合 BGR、VREF、固定档位 PVD、LDO、双域 POR P2，增加快欠压检测、内核开关、储能开关和受控泄放。目标为 3.3 V 模拟电源、1.2 V 内核。**工程预览，未放行。** 不依赖 CPU、固件、VCORE 或 CPU 时钟启动模拟链，但依赖独立的常开域。未提供可直接流片的完整 PMU 硬宏。
 

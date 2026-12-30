@@ -7,4 +7,10 @@ XSCHEM := $(COMMUNITY)/x/usr/bin/xschem
 XSCHEM_SHAREDIR := $(COMMUNITY)/x/usr/share/xschem
 XSCHEMRC := $(COMMUNITY)/ics55/libs.tech/xschem/xschemrc
 PHYS_PYTHON := $(COMMUNITY)/.venv/bin/python
+# For live ngspice/RTL simulation and mapped-cell replay:
+NG_PREFIX := /path/to/ngspice-shared-install
+VERILATOR := /path/to/verilator
+PDK := /path/to/icsprout55-pdk
+YOSYS_MAP := /path/to/yosys
+STA := /path/to/sta
 # Alternatively, provide IVERILOG, IVFLAGS, VVP, YOSYS on the command line.

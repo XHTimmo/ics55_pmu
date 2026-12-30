@@ -1,0 +1,4 @@
+case,scenario,corner,vdd,temp_C,ramp_us,rc,boots,first_us,last_us,reset_assert_us,min_active_V,max_active_V,aon_peak_V,early_gate_peak_V,overlap_peak_V,loss_charge_nC,failures
+boot_ss_3_-40_0.1_,boot,ss,3,-40,0.1,schematic,1,930.766061348,930.766061348,,1.203940398,1.204603419,1.204952109,2.32952552,2.32952552,,bootstrap
+boot_ff_3.6_125_0.1_,boot,ff,3.6,125,0.1,schematic,1,517.493919544,517.493919544,,1.208286226,1.209058165,1.21008027,2.010543407,2.010543407,,bootstrap
+boot_tt_3.3_27_0.1_,boot,tt,3.3,27,0.1,schematic,1,694.352286911,694.352286911,,1.201829344,1.20251654,1.202650051,2.357256559,2.357256559,,bootstrap
