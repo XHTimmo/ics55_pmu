@@ -1,0 +1,38 @@
+{
+  "corner": "tt",
+  "temp_C": 27,
+  "vdd_V": 3.3,
+  "ramp_us": 10,
+  "trim": 23,
+  "stop_us": 900,
+  "logic_cells": 438,
+  "logic_mos": 4528,
+  "samples": 12807,
+  "aon_ready_us": 10.636761589799999,
+  "sequence_us": [
+    243.12291170100002,
+    319.166835764,
+    395.21447370799996
+  ],
+  "releases_us": [
+    699.4094409850001
+  ],
+  "peak_aon_V": 1.20718831939,
+  "minimum_aon_V": -0.0318537193376,
+  "minimum_aon_after_ready_V": 1.1581008565,
+  "minimum_active_V": 1.20185437185,
+  "first_clock_us": 598.011411505,
+  "clock_edges": 12,
+  "clock_edges_at_release": 5,
+  "lsi_kHz": 39.44952892375658,
+  "peak_avdd_mA": 122.951012165,
+  "peak_time_us": 395.217724344,
+  "run_uA": 500.59476726323743,
+  "sha256": {
+    "wave": "b184ba7d5dc94c93628e38549a43cd78a1c2b6b4d6fb66389d339499f6355764",
+    "log": "ae863adae354adf9fcf0ec39a065270180e6311c836775c2f7fcdf35b31ff2f1",
+    "deck": "21dfafcfedcd809d3b85da7c11cd323ec2c7d9fd9cbfc0ecddc9c44205ec46e4",
+    "mapped": "4b02c63008226360ab1179dbf03a8e2aa5b5cca560064e57d70f2d73185a8b5b"
+  },
+  "failures": []
+}

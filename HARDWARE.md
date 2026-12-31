@@ -34,6 +34,14 @@ AVDD 直接启动带隙及 3.3 V RC 振荡器。AON 监控器在 VAON 关闭时�
 
 [四模式电流](reports/island_power.csv)来自 TT 的 AVDD 时间积分。RUN/SLEEP/STOP/STANDBY 为 520.5/520.4/507.6/457.3 µA。含 AON 60 kΩ、10 pF 等效负载及模拟供电路径，不含真实数字开关电流、CPU 和存储器。**未达到深睡功耗目标。**
 
+## 全晶体管冷启动
+
+[TT 单点报告](reports/cdl_boot.json)��� ngspice 44.2 完成 900 µs 瞬态，12,807 个样点。AVDD 在 10 µs 内上升至 3.3 V，27 °C，修调码 23。顶层唯一独立源为 AVDD；数字岛采用 437 个映射单元与一个隔离反相器的 9T SVT CDL，共 4,528 个数字 MOS 实例，电源和井接 `aon/g`。没有 Verilator 回调、理想数字驱动、启动时钟或预置初始条件。VAON 仅保留 10 pF 去耦，移除了联测中的 60 kΩ 数字等效负载。
+
+- 常开复位在 10.637 µs 越过 0.8 V，VREF、PVD、LDO 命令依次在 243.123、319.167、395.214 µs 有效。LSI 测得 39.450 kHz，首个 CPU 时钟沿在 598.011 µs。第 5 个上升沿后，复位在 **699.409 µs** 越过 0.8 V，距 RTL 混合仿真的 699.818 µs 约 0.409 µs。复位释放后 VCORE 最低 1.20185 V。
+- 低压数字电源在常开复位有效后最低 1.1581 V。但在启动前段出现 **−31.85 mV** 下冲；LDO 与大开关使能附近的 AVDD 瞬时电流峰值 **122.95 mA**。700–900 µs 空载窗口平均输入电流 500.59 µA。峰值为理想电源条件下的仿真采样最大值，并非持续负载能力，需结合引线、封装、板级阻抗和实际去耦复核。
+- 该项是单点全晶体管原理图前仿，未包含 CPU 本体、标准单元互连寄生或高低温全角负载。频率、电压筛查合格不能覆盖电源完整性、复位释放恢复移除或器件可靠性。
+
 ## 复建
 
 从 A-IP 递归检出，按 `local.mk.example` 配置 ngspice 44.2 共享库、Verilator、Yosys、Icarus、OpenSTA 及本地授权 PDK。先在同级 BGR、VREF、PVD、POR P2、LDO、AON 和 LSI 生成 `make pex` 产物。请不要用不同 POR 版本替换 P2 归档。
@@ -50,6 +58,6 @@ make cdl-boot          # 单独运行全晶体管冷启动，耗时长，不计�
 make cdl-check         # 检查已完成的本地全晶体管轨迹
 ```
 
-`hardware/transistors.py` 用本地 9T CDL 展开数字控制器和隔离极性反相器，438 个逻辑单元共 4528 个 MOS。它使用 AVDD 斜坡及固定绑带，未接理想数字源。此项结果必须另查 `build/reports/cdl_boot.json`，缺失时视为未验证。`island-verify` 不据此声称全晶体管通过。
+`hardware/transistors.py` 重新生成网表并与本机运行的 `boot.cir` 比对后才复算结果。`make cdl-boot` 独立于 `island-verify`，本机报告在 `build/reports/cdl_boot.json`。保留原始波形和日志，切勿把含 PDK 定义的生成网表公开。
 
 **系统签核阻断**：AON、BGR、PVD 和 LDO 仍有默认 ERC 提示；启动支路、快保护、跨域桥和功率开关尚无完整布局后仿；常开岛真实供电瞬态、复位树和可靠性尚未签核。保留 [旧版本](README.md) 的理想接口事件回放，不能用旧版本功耗或启动时间代替本版数据。

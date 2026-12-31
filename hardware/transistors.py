@@ -1,6 +1,7 @@
 """Bind local mapped cells to their authorized CDL, then assemble a source-only AVDD boot.
 No PDK subcircuits or generated SPICE decks are part of the public repository.
 """
+import hashlib
 import json
 import math
 import os
@@ -60,8 +61,7 @@ def bind():
     return lines,len(cells)+1,total+len(definitions[kind])-1
 
 
-def generate():
-    d=BUILD/'transistor';d.mkdir(parents=True,exist_ok=True)
+def render():
     digital,count,mos=bind()
     top=(ROOT/'hardware/island.sp').read_text().replace('mom_3t','bgr_mom')
     analog=['PMU transistor cold start']+[f".lib '{LIB}' tt_{model}" for model in ('mos','res','bjt','mom')]
@@ -77,7 +77,16 @@ def generate():
          '.control','set wr_singlescale','set numdgt=11','tran .1u 900u 0 .3u',
          'wrdata wave v(av) v(aon) v(clk) v(rst) v(dbuf) v(dwatch) v(dldo) v(core) v(cpu_reset) v(cpu_clk) i(Vav)',
          'quit','.endc','.end']
-    (d/'boot.cir').write_text('\n'.join(lines)+'\n')
+    return '\n'.join(lines)+'\n',count,mos
+
+
+def generate():
+    d=BUILD/'transistor';d.mkdir(parents=True,exist_ok=True)
+    deck,count,mos=render()
+    if (d/'boot.cir').exists() and (d/'boot.cir').read_text()!=deck:
+        (d/'wave').unlink(missing_ok=True)
+        (BUILD/'reports/cdl_boot.json').unlink(missing_ok=True)
+    (d/'boot.cir').write_text(deck)
     (d/'.spiceinit').write_text('set ngbehavior=hsa\nset num_threads=1\n')
     print('Bound',count,'logic cells with',mos,'MOS instances',flush=True)
     return d
@@ -87,9 +96,14 @@ def assess(d):
     path=BUILD/'reports/cdl_boot.json'
     path.parent.mkdir(exist_ok=True,parents=True)
     path.unlink(missing_ok=True)
+    deck,count,mos=render()
+    if (d/'boot.cir').read_text()!=deck: raise ValueError('stale CDL deck or mapping')
     log=(d/'log').read_text(errors='replace').lower()
     if any(k in log for k in ('error:', 'aborted', 'timestep too small')): raise ValueError('ngspice error')
     previous=None;active=False;releases=[];clock=False;cycles=0;sequence=[];min_v=2;peak=0;fail=set()
+    samples=0;rst_time=None;first_clk=None;aon_min=math.inf;running_min=math.inf
+    current_peak=0;peak_time=0;clock_at_release=0;lsi_edges=[];last_lsi=False
+    charge=duration=0;prev_i=None
     with (d/'wave').open() as f:
         for line in f:
             row=tuple(map(float,line.split()))
@@ -97,13 +111,28 @@ def assess(d):
             t,av,aon,lsi,rst,buf,pvd,en,core,reset,clk,iav=row
             if (previous is None and t!=0) or (previous is not None and not 0<t-previous<.301e-6):
                 raise ValueError('incomplete time axis')
-            peak=max(peak,aon);previous=t
+            samples+=1
+            if abs(av-3.3*min(1,t/10e-6))>1e-5: fail.add('stimulus')
+            if rst>.8 and rst_time is None:rst_time=t*1e6
+            if rst_time is not None:
+                running_min=min(running_min,aon)
+                if rst<.8:fail.add('aon_reset_glitch')
+                if lsi>.8 and not last_lsi:lsi_edges.append(t*1e6)
+            last_lsi=lsi>.8
+            if -iav>current_peak:current_peak=-iav;peak_time=t*1e6
+            if previous is not None and previous>=700e-6:
+                charge-=(iav+prev_i)*.5*(t-previous);duration+=t-previous
+            prev_i=iav
+            peak=max(peak,aon);aon_min=min(aon_min,aon);previous=t
             for i,signal in enumerate((buf,pvd,en)):
                 if len(sequence)==i and signal>.8: sequence.append(t*1e6)
-            if clk>.8 and not clock:cycles+=1
+            if clk>.8 and not clock:
+                if first_clk is None:first_clk=t*1e6
+                if rst_time is None or core<1.1 or len(sequence)!=3:fail.add('premature_clock')
+                cycles+=1
             clock=clk>.8
             if reset>.8 and not active:
-                releases.append(t*1e6)
+                releases.append(t*1e6);clock_at_release=cycles
                 if cycles<2 or len(sequence)!=3 or core<1.164 or rst<.8:fail.add('unqualified reset')
             active=reset>.8
             if active:
@@ -112,8 +141,21 @@ def assess(d):
     if previous is None or abs(previous-900e-6)>1e-10:raise ValueError('truncated simulation')
     if not active or len(releases)!=1 or peak>1.32:fail.add('boot')
     if len(sequence)!=3 or sequence[0]<110 or sequence[1]-sequence[0]<25 or sequence[2]-sequence[1]<20:fail.add('order')
-    result=dict(sequence_us=sequence,releases_us=releases,peak_aon_V=peak,minimum_active_V=min_v if releases else None,
-                clock_edges=cycles,failures=sorted(fail))
+    periods=[b-a for a,b in zip(lsi_edges,lsi_edges[1:])]
+    if not periods or min(periods)<1000/60 or max(periods)>40:fail.add('lsi')
+    if rst_time is None or running_min<1.08:fail.add('aon_supply')
+    files={'wave':d/'wave','log':d/'log','deck':d/'boot.cir','mapped':BUILD/'9t.json'}
+    result=dict(corner='tt',temp_C=27,vdd_V=3.3,ramp_us=10,trim=23,stop_us=900,
+                logic_cells=count,logic_mos=mos,samples=samples,aon_ready_us=rst_time,
+                sequence_us=sequence,releases_us=releases,peak_aon_V=peak,minimum_aon_V=aon_min,
+                minimum_aon_after_ready_V=running_min if rst_time else None,
+                minimum_active_V=min_v if releases else None,first_clock_us=first_clk,
+                clock_edges=cycles,clock_edges_at_release=clock_at_release,
+                lsi_kHz=1000*len(periods)/sum(periods) if periods else None,
+                peak_avdd_mA=current_peak*1000,peak_time_us=peak_time,
+                run_uA=charge*1e6/duration if duration else None,
+                sha256={k:hashlib.sha256(p.read_bytes()).hexdigest() for k,p in files.items()},
+                failures=sorted(fail))
     path.write_text(json.dumps(result,indent=2)+'\n');print(result)
     if fail: raise SystemExit(1)
 

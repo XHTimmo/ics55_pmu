@@ -42,6 +42,22 @@ class Island(unittest.TestCase):
             self.assertLess(abs(boots[0]-float(r['first_us'])),.02)
             self.assertTrue(release)
 
+    def test_transistor_startup(self):
+        import json
+        r=json.loads(Path('reports/cdl_boot.json').read_text())
+        self.assertFalse(r['failures'])
+        self.assertEqual((r['logic_cells'],r['logic_mos'],r['samples']),(438,4528,12807))
+        self.assertEqual(set(r['sha256']),{'mapped','deck','log','wave'})
+        self.assertTrue(all(len(h)==64 for h in r['sha256'].values()))
+        buf,watch,ldo=r['sequence_us'];release,=r['releases_us']
+        self.assertTrue(110<buf<watch<ldo<r['first_clock_us']<release<r['stop_us'])
+        self.assertGreaterEqual(r['clock_edges_at_release'],2)
+        self.assertTrue(1.08<=r['minimum_aon_after_ready_V']<=r['peak_aon_V']<=1.32)
+        self.assertGreaterEqual(r['minimum_active_V'],1.164)
+        self.assertTrue(25<=r['lsi_kHz']<=60)
+        tt,=[x for x in rows('island') if x['case']=='boot_tt_3.3_27_10_']
+        self.assertLess(abs(release-float(tt['first_us'])),1)
+
     def test_mapped_loop(self):
         baseline={r['case']:r for r in rows('island')}
         mapped=rows('mapped')
